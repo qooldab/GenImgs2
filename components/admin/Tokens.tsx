@@ -796,9 +796,8 @@ function AddTokens({
               data-autofocus
             />
             <p className="help">
-              สร้างอีเมลชั่วคราวจาก Grabmail (<span className="mono">linqmail.com</span> /{" "}
-              <span className="mono">mixozia.com</span>) แล้วยืนยัน OTP อัตโนมัติ · สร้างพร้อมกัน 5 บัญชีต่อรอบ ·
-              ประมาณ 10–40 วินาทีต่อรอบ
+              ระบบสร้างอีเมลชั่วคราว (mtempmail → Grabmail สำรอง) แล้วยืนยัน OTP อัตโนมัติ · สร้างพร้อมกัน 5
+              บัญชีต่อรอบ · ประมาณ 10–40 วินาทีต่อรอบ
             </p>
           </div>
 

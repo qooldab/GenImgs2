@@ -1,5 +1,5 @@
-/** อ่านกล่องจดหมาย Grabmail (เฉพาะอีเมลบนโดเมนที่ Grabmail เปิดให้) เพื่อขอ OTP ใหม่ให้บัญชีเดิม */
-import { MAIL_FALLBACK_DOMAINS } from "./mail-domains";
+/** อ่านกล่องจดหมาย Grabmail (โดเมนสาธารณะ หรือโดเมนของคุณที่ชี้ MX มาที่ smtp.grabmail.io) */
+import { MAIL_CUSTOM_DOMAINS, MAIL_FALLBACK_DOMAINS } from "./mail-domains";
 
 const BASE = "https://grabmail.io/api/v1";
 
@@ -45,12 +45,12 @@ export async function grabDomains(): Promise<string[]> {
   return Array.isArray(data.public) ? (data.public as string[]).filter((d) => typeof d === "string") : [];
 }
 
-/** โดเมนที่ลองใช้: เอาที่ Overchat เคยรับก่อน แล้วต่อด้วยโดเมนอื่นที่ Grabmail เปิดอยู่ */
+/** โดเมนที่ลองใช้: โดเมนของคุณก่อน แล้วต่อด้วยโดเมนสาธารณะที่ Grabmail เปิดอยู่ */
 export async function pickMailDomains(): Promise<string[]> {
-  const live = await grabDomains();
+  const live = await grabDomains().catch(() => [] as string[]);
   const preferred = MAIL_FALLBACK_DOMAINS.filter((d) => live.includes(d));
   const rest = live.filter((d) => !MAIL_FALLBACK_DOMAINS.includes(d));
-  return [...new Set([...preferred, ...rest])];
+  return [...new Set([...MAIL_CUSTOM_DOMAINS, ...preferred, ...rest])];
 }
 
 const mailTime = (m: GrabMail) => {
