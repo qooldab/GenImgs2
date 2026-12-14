@@ -4,6 +4,7 @@ out/
 .env
 .env.local
 .env*.local
+.env.tokenGithub
 .vercel
 *.tsbuildinfo
 next-env.d.ts

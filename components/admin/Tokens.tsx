@@ -37,8 +37,8 @@ const statusOf = (t: AdminToken) =>
   !t.enabled ? { label: "ปิดใช้", cls: "off" } : STATUS[t.status] || STATUS.unknown;
 
 export const accountName = (t: AdminToken) => t.account_email || `บัญชี #${t.id}`;
-/** รี token อัตโนมัติได้เฉพาะอีเมลที่อ่านกล่องได้ผ่าน Grabmail */
-const renewable = (t: AdminToken) => isGrabmailAddress(t.account_email);
+/** รี token อัตโนมัติได้เฉพาะอีเมลที่ระบบสร้างให้ (dropmail หรือ Grabmail) */
+const renewable = (t: AdminToken) => t.dropmail || isGrabmailAddress(t.account_email);
 
 export function Tokens({
   tokens,
@@ -209,15 +209,15 @@ export function Tokens({
   const renewMany = (targets: AdminToken[]) => {
     void (async () => {
       if (!targets.length) {
-        toast("ในรายการที่เลือกไม่มีบัญชี @grabmail.io ให้รี", "warn");
+        toast("ในรายการที่เลือกไม่มีบัญชีที่รี token อัตโนมัติได้", "warn");
         return;
       }
       const ok = await confirm({
         title: targets.length === 1 ? `รี token ของ ${accountName(targets[0])}?` : `รี token ${targets.length} บัญชี?`,
         body:
           targets.length === 1
-            ? "ระบบจะขอ OTP ใหม่ อ่านเมลจาก Grabmail อัตโนมัติ แล้วแทนที่ token เดิมด้วยตัวที่อายุยาวขึ้น"
-            : "ทำพร้อมกัน 5 บัญชี (ขอ OTP + อ่านเมลอัตโนมัติ) — บัญชีที่ไม่ใช้อีเมล Grabmail จะถูกข้าม",
+            ? "ระบบจะขอ OTP ใหม่ อ่านเมลอัตโนมัติ แล้วแทนที่ token เดิมด้วยตัวที่อายุยาวขึ้น"
+            : "ทำพร้อมกัน 5 บัญชี (ขอ OTP + อ่านเมลอัตโนมัติ) — บัญชีที่รีอัตโนมัติไม่ได้จะถูกข้าม",
         okLabel: "เริ่มรี token",
       });
       if (!ok) return;
@@ -334,7 +334,7 @@ export function Tokens({
             className="btn sm"
             onClick={renewSelected}
             disabled={!!busy || !selected.some(renewable)}
-            title="รี token อัตโนมัติได้เฉพาะบัญชี @grabmail.io"
+            title="รี token อัตโนมัติได้เฉพาะบัญชี dropmail / Grabmail"
           >
             <Clock /> รี token ({selected.filter(renewable).length})
           </button>
@@ -518,7 +518,7 @@ export function Tokens({
                             onClick={() => renewMany([t])}
                             disabled={!!busy}
                             aria-label={`รี token ${accountName(t)}`}
-                            title="รี token (ขอ OTP ใหม่ทาง Grabmail)"
+                            title="รี token (ขอ OTP ใหม่ทางอีเมล)"
                           >
                             <Clock />
                           </button>
@@ -564,7 +564,7 @@ export function Tokens({
         <span className="mono" style={{ color: "var(--paper-3)" }}>
           <Sort style={{ width: 12, height: 12, verticalAlign: -2 }} /> {rows.length} token จากทั้งหมด {tokens.length} ·{" "}
           {summary?.accounts ?? 0} บัญชี · เครดิตรวมจริง {fmtNum(summary?.total)} · รีเซ็ตทุกวัน 11:00 น.
-          <span style={{ color: "var(--paper-4)" }}> · รี token อัตโนมัติได้เฉพาะอีเมล Grabmail</span>
+          <span style={{ color: "var(--paper-4)" }}> · รี token อัตโนมัติได้เฉพาะอีเมล dropmail / Grabmail</span>
           {renewNote && <span style={{ color: "var(--paper)" }}> · {renewNote}</span>}
         </span>
       </div>
@@ -796,7 +796,7 @@ function AddTokens({
               data-autofocus
             />
             <p className="help">
-              ระบบสร้างอีเมลชั่วคราว (mtempmail → Grabmail สำรอง) แล้วยืนยัน OTP อัตโนมัติ · สร้างพร้อมกัน 5
+              ระบบสร้างอีเมลชั่วคราว (dropmail → Grabmail สำรอง) แล้วยืนยัน OTP อัตโนมัติ · สร้างพร้อมกัน 5
               บัญชีต่อรอบ · ประมาณ 10–40 วินาทีต่อรอบ
             </p>
           </div>
@@ -836,7 +836,7 @@ function AddTokens({
             <Alert />
             <span>
               บัญชีที่สร้างจะได้เครดิตเริ่มต้นจาก Overchat และรีเซ็ตเดลีทุกวัน 11:00 น. · รี token ภายหลังได้เฉพาะอีเมล
-              Grabmail ที่ระบบสร้างให้
+              ที่ระบบสร้างให้ (dropmail / Grabmail)
             </span>
           </div>
         </>

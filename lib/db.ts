@@ -29,6 +29,7 @@ export type TokenRow = {
   device_uuid: string;
   account_id: string | null;
   account_email: string | null;
+  dropmail: boolean;
   enabled: boolean;
   credits: number | null;
   status: "ok" | "invalid" | "expired" | "error" | "unknown";
@@ -93,7 +94,8 @@ export const isTokenUsable = (t: TokenRow) =>
 
 const ms = (col: string) => `(extract(epoch from ${col}) * 1000)::float8 as ${col}`;
 
-export const TOKEN_COLS = `id, token, device_uuid::text as device_uuid, account_id, account_email, enabled, credits, status,
+export const TOKEN_COLS = `id, token, device_uuid::text as device_uuid, account_id, account_email,
+  (mail_restore_key is not null) as dropmail, enabled, credits, status,
   ${ms("expires_at")}, ${ms("checked_at")}, to_char(daily_claimed_on, 'YYYY-MM-DD') as daily_claimed_on,
   generated_count, ${ms("created_at")}, ${ms("last_used_at")}`;
 

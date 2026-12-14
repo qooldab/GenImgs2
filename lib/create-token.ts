@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { jwtClaims, q, TOKEN_COLS, type TokenRow } from "./db";
+import { dropmailCreate, dropmailMails } from "./dropmail";
 import { extractOtp, pickMailDomains, readMailbox, readMessage } from "./grabmail";
 import { HttpError } from "./http";
-import { mtempAsMail, mtempCreate, mtempMessages } from "./mtempmail";
 import { sendEmailCode, UpstreamError, verifyEmailCode } from "./overchat";
 
 const WAIT_MS = 30_000;
@@ -18,13 +18,18 @@ async function freshGrabmail(domain: string): Promise<string> {
   throw new HttpError(502, `สุ่มอีเมลว่างบน ${domain} ไม่สำเร็จ ลองใหม่อีกครั้ง`);
 }
 
-async function insertToken(email: string, accessToken: string, deviceUuid: string): Promise<TokenRow> {
+async function insertToken(
+  email: string,
+  accessToken: string,
+  deviceUuid: string,
+  mailRestoreKey?: string,
+): Promise<TokenRow> {
   const claims = jwtClaims(accessToken);
   const exp = typeof claims.exp === "number" ? new Date(claims.exp * 1000) : null;
   const rows = await q<TokenRow>(
-    `insert into tokens (token, expires_at, account_id, account_email, device_uuid, status)
-     values ($1, $2, $3, $4, $5, 'unknown') returning ${TOKEN_COLS}`,
-    [accessToken, exp ? exp.toISOString() : null, claims.sub ?? null, email, deviceUuid],
+    `insert into tokens (token, expires_at, account_id, account_email, device_uuid, status, mail_restore_key)
+     values ($1, $2, $3, $4, $5, 'unknown', $6) returning ${TOKEN_COLS}`,
+    [accessToken, exp ? exp.toISOString() : null, claims.sub ?? null, email, deviceUuid, mailRestoreKey ?? null],
   );
   return rows[0];
 }
@@ -47,14 +52,42 @@ async function waitForCode(
   return code;
 }
 
-/** 1) mtempmail — ผู้ให้บริการหลักตอนนี้ */
-async function signupViaMtemp(): Promise<TokenRow> {
-  const email = await mtempCreate();
+/** โดเมน dropmail ที่ลองตามลำดับ (ตั้ง DROPMAIL_DOMAIN เพื่อกำหนดเอง) — คัดโดเมนที่ยังไม่อยู่ใน blocklist สาธารณะก่อน */
+const DROPMAIL_DOMAINS = [
+  "maximail.fyi",
+  "maximail.vip",
+  "mimimail.me",
+  "mailtowin.com",
+  "mailpwr.com",
+  "10mail.info",
+  "dropmail.me",
+  "10mail.org",
+  "10mail.xyz",
+  "emlhub.com",
+  "emlpro.com",
+  "emltmp.com",
+  "freeml.net",
+  "mail2me.co",
+  "spymail.one",
+  "yomail.info",
+];
+
+const dropmailDomains = () => {
+  const env = (process.env.DROPMAIL_DOMAIN || "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  return env.length ? env : DROPMAIL_DOMAINS;
+};
+
+/** 1) dropmail.me — ผู้ให้บริการหลักตอนนี้ */
+async function signupViaDropmail(domain: string): Promise<TokenRow> {
+  const inbox = await dropmailCreate(domain);
   const deviceUuid = randomUUID();
   const requestedAt = Date.now();
-  await sendEmailCode(email, deviceUuid);
-  const code = await waitForCode(email, requestedAt, async () => (await mtempMessages(email)).map(mtempAsMail));
-  return insertToken(email, await verifyEmailCode(email, code, deviceUuid), deviceUuid);
+  await sendEmailCode(inbox.address, deviceUuid);
+  const code = await waitForCode(inbox.address, requestedAt, () => dropmailMails(inbox.token, inbox.sessionId));
+  return insertToken(inbox.address, await verifyEmailCode(inbox.address, code, deviceUuid), deviceUuid, inbox.restoreKey);
 }
 
 /** 2) สำรอง: โดเมนสาธารณะของ Grabmail (Overchat อาจบล็อกเป็นช่วง ๆ) */
@@ -75,15 +108,19 @@ async function signupViaGrabmail(domain: string): Promise<TokenRow> {
   return insertToken(email, await verifyEmailCode(email, code, deviceUuid), deviceUuid);
 }
 
-/** สมัครบัญชีใหม่: ลอง mtempmail ก่อน แล้วค่อยไล่โดเมน Grabmail */
+/** สมัครบัญชีใหม่: ลอง dropmail ก่อน (ไล่โดเมนที่ Overchat ยังรับ) แล้วค่อยไล่โดเมน Grabmail */
 export async function createAccount(): Promise<TokenRow> {
   const errors: string[] = [];
 
-  try {
-    return await signupViaMtemp();
-  } catch (err) {
-    errors.push(errText(err));
-    if (err instanceof UpstreamError && err.status === 429) throw err; // ปลายทาง rate limit ทั้ง IP
+  for (const domain of dropmailDomains()) {
+    try {
+      return await signupViaDropmail(domain);
+    } catch (err) {
+      errors.push(errText(err));
+      if (err instanceof UpstreamError && err.status === 429) throw err; // ปลายทาง rate limit ทั้ง IP
+      if (err instanceof UpstreamError && err.status === 422) continue; // Overchat ไม่รับโดเมนนี้ → ลองโดเมนถัดไป
+      break; // dropmail error หรือ OTP ไม่มา → ลอง Grabmail ต่อ
+    }
   }
 
   const domains = await pickMailDomains().catch(() => [] as string[]);

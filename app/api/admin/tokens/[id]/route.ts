@@ -39,6 +39,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         `device_uuid = $${params.length}`,
         `account_id = null`,
         `account_email = null`,
+        `mail_restore_key = null`,
         `status = 'unknown'`,
         `credits = null`,
         `checked_at = null`,

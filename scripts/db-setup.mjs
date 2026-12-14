@@ -57,6 +57,8 @@ await sql.query(`create index if not exists results_status_idx on results (statu
 // เครดิตเป็นของ "บัญชี" ไม่ใช่ของ token — หลาย token ของบัญชีเดียวกันใช้เครดิตกองเดียวกัน
 await sql.query(`alter table tokens add column if not exists account_id text`);
 await sql.query(`alter table tokens add column if not exists account_email text`);
+// restoreKey ของกล่อง dropmail.me — ใช้กู้กล่องเดิมมารับ OTP ตอนรี token
+await sql.query(`alter table tokens add column if not exists mail_restore_key text`);
 await sql.query(`create index if not exists tokens_account_idx on tokens (account_id)`);
 // ไม่เก็บชื่อที่ตั้งเองแล้ว — ใช้ account_email เป็นชื่อบัญชี
 await sql.query(`alter table tokens drop column if exists label`);
